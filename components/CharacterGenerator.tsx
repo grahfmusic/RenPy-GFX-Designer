@@ -12,18 +12,12 @@ import { Panel } from './ui/Panel';
 import { Select } from './ui/Select';
 import { Button } from './ui/Button';
 import { PoseSketcher } from './PoseSketcher';
-import { GenerateIcon, LockClosedIcon, LockOpenIcon } from './icons/Icons';
+import { GenerateIcon } from './icons/Icons';
 import { RigData, AspectRatio, UploadedImage } from '../types';
 import { generateImage, editImage, analyzeImage } from '../services/geminiService';
 import { Toggle } from './ui/Toggle';
 import { ResizableLayout } from './ui/ResizableLayout';
-
-const LockButton: React.FC<{ locked: boolean; onClick: () => void; children: React.ReactNode }> = ({ locked, onClick, children }) => (
-    <button onClick={onClick} className={`flex items-center text-xs px-3 py-1.5 rounded-full transition-colors ${locked ? 'bg-indigo-600 text-white' : 'bg-gray-700 hover:bg-gray-600 text-gray-300'}`}>
-        {locked ? <LockClosedIcon className="w-4 h-4 mr-1.5" /> : <LockOpenIcon className="w-4 h-4 mr-1.5" />}
-        {children}
-    </button>
-);
+import { LockButton } from './ui/LockButton';
 
 const fileToBase64 = (file: File): Promise<{ base64: string, mimeType: string }> => {
     return new Promise((resolve, reject) => {
@@ -145,109 +139,115 @@ export const CharacterGenerator: React.FC = () => {
     };
 
     const LeftPanel = (
-        <div className="space-y-4 overflow-y-auto h-full pr-2">
-            <Panel title="Character">
-                <input type="text" value={characterId} onChange={e => setCharacterId(e.target.value)} className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" placeholder="Character ID" />
+        <div className="space-y-3 overflow-y-auto h-full pr-2">
+            <Panel title="Character" collapsible={false}>
+                <input type="text" value={characterId} onChange={e => setCharacterId(e.target.value)} className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" placeholder="Character ID" />
             </Panel>
             
             <Panel title="Reference Image">
-                <input type="file" accept="image/*" onChange={handleFileChange} className="w-full text-xs file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-indigo-900/50 file:text-indigo-300 hover:file:bg-indigo-900/80" />
-                {referenceImage && <img src={URL.createObjectURL(referenceImage.file)} alt="Reference" className="mt-2 rounded-md max-h-40" />}
+                <input type="file" accept="image/*" onChange={handleFileChange} className="w-full text-xs file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600/30 file:text-blue-200 hover:file:bg-blue-600/50" />
+                {referenceImage && <img src={URL.createObjectURL(referenceImage.file)} alt="Reference" className="mt-2 rounded-md max-h-32 w-full object-contain" />}
                 {referenceImage && (
                     <div className="mt-2 space-y-2">
                         <Toggle enabled={isAnalysisThinking} setEnabled={setIsAnalysisThinking}>Thinking Mode</Toggle>
-                        <p className="text-xs text-gray-500 -mt-1">Uses a more powerful model for complex image analysis.</p>
+                        <p className="text-xs text-gray-400 -mt-1">More powerful model for complex analysis.</p>
                         <Button onClick={handleAnalyze} disabled={isAnalyzing} className="w-full text-xs" variant="secondary">{isAnalyzing ? 'Analyzing...' : 'Analyze Reference'}</Button>
                     </div>
                 )}
-                {analysisResult && <p className="text-xs mt-2 p-2 bg-gray-900/50 rounded-md">{analysisResult}</p>}
+                {analysisResult && <p className="text-xs mt-2 p-2 bg-black/20 rounded-md">{analysisResult}</p>}
             </Panel>
 
             <Panel title="Presets">
-                <Select label="Art Style" options={ART_STYLE_PRESETS} value={artStyle} onChange={e => setArtStyle(e.target.value)} />
-                <Select label="Line Treatment" options={LINE_TREATMENT_PRESETS} value={lineTreatment} onChange={e => setLineTreatment(e.target.value)} />
-                <Select label="Shading" options={SHADING_PRESETS} value={shading} onChange={e => setShading(e.target.value)} />
-                <Select label="Outfit Set" options={OUTFIT_SETS} value={outfit} onChange={e => setOutfit(e.target.value)} />
+                <div className="space-y-3">
+                    <Select label="Art Style" options={ART_STYLE_PRESETS} value={artStyle} onChange={e => setArtStyle(e.target.value)} />
+                    <Select label="Line Treatment" options={LINE_TREATMENT_PRESETS} value={lineTreatment} onChange={e => setLineTreatment(e.target.value)} />
+                    <Select label="Shading" options={SHADING_PRESETS} value={shading} onChange={e => setShading(e.target.value)} />
+                    <Select label="Outfit Set" options={OUTFIT_SETS} value={outfit} onChange={e => setOutfit(e.target.value)} />
+                </div>
             </Panel>
 
             <Panel title="Pose & Expression">
-                <Select label="Pose" options={POSE_LIBRARY} value={pose} onChange={e => setPose(e.target.value)} />
-                <label className="block text-xs font-medium text-gray-400 mb-1">Expression</label>
-                <input type="text" value={expression} onChange={e => setExpression(e.target.value)} className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" />
+                 <div className="space-y-3">
+                    <Select label="Pose" options={POSE_LIBRARY} value={pose} onChange={e => setPose(e.target.value)} />
+                    <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1.5">Expression</label>
+                        <input type="text" value={expression} onChange={e => setExpression(e.target.value)} className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" />
+                    </div>
+                </div>
             </Panel>
             
             <Panel title="Rendering & Generation">
-                <div className="mb-4">
-                    <label className="block text-xs font-medium text-gray-400 mb-1">Seed</label>
-                    <input type="number" value={seed} onChange={e => setSeed(Number(e.target.value))} className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">Aspect Ratio</label>
-                    <div className="grid grid-cols-3 gap-2">
-                        {ASPECT_RATIOS.map(ar => (
-                            <button key={ar.value} onClick={() => setAspectRatio(ar.value)} className={`text-xs p-1 rounded ${aspectRatio === ar.value ? 'bg-indigo-600 text-white' : 'bg-gray-700 hover:bg-gray-600'}`}>
-                                {ar.label}
-                            </button>
-                        ))}
+                <div className="space-y-3">
+                    <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1.5">Seed</label>
+                        <input type="number" value={seed} onChange={e => setSeed(Number(e.target.value))} className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" />
                     </div>
+                    <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1.5">Aspect Ratio</label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {ASPECT_RATIOS.map(ar => (
+                                <button key={ar.value} onClick={() => setAspectRatio(ar.value)} className={`text-xs py-1 px-2 rounded-md ${aspectRatio === ar.value ? 'bg-blue-600 text-white font-semibold' : 'bg-[#3a4163] hover:bg-[#4a5578]'}`}>
+                                    {ar.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <Button onClick={handleGenerate} disabled={isLoading} className="w-full !mt-4" icon={<GenerateIcon />}>
+                        {isLoading ? 'Generating...' : 'Generate Sprite'}
+                    </Button>
                 </div>
-                <Button onClick={handleGenerate} disabled={isLoading} className="w-full mt-4" icon={<GenerateIcon />}>
-                    {isLoading ? 'Generating...' : 'Generate Sprite'}
-                </Button>
             </Panel>
         </div>
     );
 
     const CenterPanel = (
-        <div className="flex flex-col items-center justify-center bg-gray-900/50 rounded-lg p-4 h-full">
+        <div className="flex flex-col items-center justify-center bg-white rounded-xl p-4 h-full">
             <div className="flex-grow flex items-center justify-center w-full relative">
                 {generatedImage ? (
                     <img src={generatedImage} alt="Generated Sprite" className="max-w-full max-h-full object-contain rounded-lg" />
                 ) : (
                     <div className="text-center text-gray-500">
-                        <GenerateIcon className="w-16 h-16 mx-auto mb-2"/>
-                        <p>Generated image will appear here</p>
+                        <GenerateIcon className="w-12 h-12 mx-auto mb-2 text-gray-400"/>
+                        <p className="text-sm">Generated image will appear here</p>
                     </div>
                 )}
-                {isLoading && <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg"><div className="w-16 h-16 border-4 border-t-indigo-500 border-gray-600 rounded-full animate-spin"></div></div>}
+                {isLoading && <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg"><div className="w-12 h-12 border-4 border-t-blue-500 border-gray-200 rounded-full animate-spin"></div></div>}
             </div>
-            {error && <div className="mt-2 text-sm text-red-400 bg-red-900/50 p-2 rounded-md">{error}</div>}
+            {error && <div className="mt-2 text-xs text-red-500 bg-red-100 p-2 rounded-md w-full">{error}</div>}
             {generatedImage && (
                 <div className="w-full mt-4">
-                    <Panel title="Image Editing">
-                        <div className="flex gap-2">
-                            <input type="text" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} className="flex-grow bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" placeholder="e.g., Add a retro filter, remove background..." />
-                            <Button onClick={handleEdit} disabled={isEditing || !editPrompt} variant="secondary">
-                                {isEditing ? 'Editing...' : 'Apply Edit'}
-                            </Button>
-                        </div>
-                    </Panel>
+                     <div className="flex gap-2">
+                        <input type="text" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} className="flex-grow bg-gray-100 border border-gray-300 rounded-lg px-3 py-1.5 text-xs text-gray-900" placeholder="e.g., Add a retro filter, remove background..." />
+                        <Button onClick={handleEdit} disabled={isEditing || !editPrompt}>
+                            {isEditing ? 'Editing...' : 'Apply Edit'}
+                        </Button>
+                    </div>
                 </div>
             )}
         </div>
     );
 
     const RightPanel = (
-        <div className="space-y-4 overflow-y-auto h-full pl-2">
+        <div className="space-y-3 overflow-y-auto h-full pl-2">
             <Panel title="Pose Sketcher">
-                <div className="flex justify-center">
+                <div className="flex justify-center bg-black/20 p-2 rounded-lg">
                     <PoseSketcher rigData={rigData} onRigUpdate={setRigData} width={280} height={280} />
                 </div>
             </Panel>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Panel title="Consistency Locks">
-                    <div className="grid grid-cols-2 gap-2">
-                        <LockButton locked={locks.face} onClick={() => setLocks(p => ({...p, face: !p.face}))}>Face</LockButton>
-                        <LockButton locked={locks.palette} onClick={() => setLocks(p => ({...p, palette: !p.palette}))}>Palette</LockButton>
-                        <LockButton locked={locks.proportions} onClick={() => setLocks(p => ({...p, proportions: !p.proportions}))}>Proportions</LockButton>
-                        <LockButton locked={locks.outfit} onClick={() => setLocks(p => ({...p, outfit: !p.outfit}))}>Outfit</LockButton>
-                    </div>
-                </Panel>
-                <Panel title="Export">
-                    <p className="text-xs text-gray-400 mb-2">Export functionality for Ren'Py and other engines will be configured here.</p>
-                    <Button variant="secondary" className="w-full" disabled>Export Spritesheet</Button>
-                </Panel>
-            </div>
+            
+            <Panel title="Consistency Locks">
+                <div className="grid grid-cols-2 gap-2">
+                    <LockButton locked={locks.face} onClick={() => setLocks(p => ({...p, face: !p.face}))}>Face</LockButton>
+                    <LockButton locked={locks.palette} onClick={() => setLocks(p => ({...p, palette: !p.palette}))}>Palette</LockButton>
+                    <LockButton locked={locks.proportions} onClick={() => setLocks(p => ({...p, proportions: !p.proportions}))}>Proportions</LockButton>
+                    <LockButton locked={locks.outfit} onClick={() => setLocks(p => ({...p, outfit: !p.outfit}))}>Outfit</LockButton>
+                </div>
+            </Panel>
+
+            <Panel title="Export">
+                <p className="text-xs text-gray-400 mb-2">Export functionality for Ren'Py and other engines will be configured here.</p>
+                <Button variant="secondary" className="w-full" disabled>Export Spritesheet</Button>
+            </Panel>
         </div>
     );
 

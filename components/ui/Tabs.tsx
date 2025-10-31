@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Tab } from '../../types';
 import { CharacterIcon, RoomIcon, UIIcon } from '../icons/Icons';
@@ -13,14 +12,15 @@ interface TabButtonProps {
 const TabButton: React.FC<TabButtonProps> = ({ label, isActive, onClick, icon }) => (
     <button
         onClick={onClick}
-        className={`flex items-center px-4 py-2 text-sm font-medium border-b-2 transition-colors duration-200 ease-in-out
+        className={`flex items-center px-3 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 ease-in-out relative
             ${isActive
-                ? 'border-indigo-500 text-indigo-300'
-                : 'border-transparent text-gray-400 hover:text-white hover:border-gray-500'
+                ? 'text-white'
+                : 'text-gray-400 hover:text-white hover:bg-white/10'
             }`}
     >
         {icon}
         <span className="ml-2">{label}</span>
+         {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full"></div>}
     </button>
 );
 
@@ -32,7 +32,7 @@ interface TabsProps {
 export const Tabs: React.FC<TabsProps> = ({ activeTab, setActiveTab }) => {
     const iconClass = "w-5 h-5";
     return (
-        <div className="flex border-b border-gray-700">
+        <div className="flex space-x-2">
             <TabButton label="Character" isActive={activeTab === 'Character'} onClick={() => setActiveTab('Character')} icon={<CharacterIcon className={iconClass} />} />
             <TabButton label="Room" isActive={activeTab === 'Room'} onClick={() => setActiveTab('Room')} icon={<RoomIcon className={iconClass} />} />
             <TabButton label="UI" isActive={activeTab === 'UI'} onClick={() => setActiveTab('UI')} icon={<UIIcon className={iconClass} />} />

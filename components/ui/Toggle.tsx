@@ -14,8 +14,8 @@ export const Toggle: React.FC<ToggleProps> = ({ enabled, setEnabled, children })
         type="button"
         onClick={() => setEnabled(!enabled)}
         className={`${
-          enabled ? 'bg-indigo-600' : 'bg-gray-600'
-        } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-800`}
+          enabled ? 'bg-blue-600' : 'bg-[#4A5578]'
+        } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-[#2F3652]`}
         role="switch"
         aria-checked={enabled}
       >

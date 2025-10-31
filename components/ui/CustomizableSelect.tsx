@@ -27,7 +27,7 @@ export const CustomizableSelect: React.FC<CustomizableSelectProps> = ({
     const isCustomSelected = value === 'Custom';
 
     return (
-        <div className="mb-4">
+        <div>
             <Select 
                 label={label}
                 options={allOptions}
@@ -40,7 +40,7 @@ export const CustomizableSelect: React.FC<CustomizableSelectProps> = ({
                     type="text"
                     value={customValue}
                     onChange={(e) => onCustomValueChange(e.target.value)}
-                    className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm mt-1 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50"
+                    className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white mt-1.5 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
                     placeholder={`Enter custom ${label.toLowerCase()}...`}
                     disabled={disabled}
                 />

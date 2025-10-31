@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Tab } from './types';
 import { Tabs } from './components/ui/Tabs';
@@ -23,17 +22,17 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen bg-gray-900 text-gray-200 flex flex-col">
-      <header className="flex-shrink-0 bg-gray-800/30 backdrop-blur-sm border-b border-gray-700/50 shadow-lg z-10">
-        <div className="container mx-auto px-4">
-            <div className="flex items-center justify-between h-16">
-                <div className="flex items-center">
-                    <h1 className="text-xl font-bold text-white mr-6">Ren'Py AI Asset Generator</h1>
+    <div className="h-screen w-screen bg-white text-gray-800 flex flex-col">
+      <header className="flex-shrink-0 bg-[#2F3652] backdrop-blur-sm border-b border-black/20 z-10">
+        <div className="mx-auto px-4">
+            <div className="flex items-center justify-between h-14">
+                <div className="flex items-center space-x-4">
+                    <h1 className="text-lg font-bold text-white">Ren'Py AI Asset Generator</h1>
                 </div>
-                <div>
+                <div className="flex-grow flex justify-center">
                      <Tabs activeTab={activeTab} setActiveTab={setActiveTab} />
                 </div>
-                <div className="w-1/3"> {/* Spacer */} </div>
+                <div className="w-1/4"> {/* Spacer */} </div>
             </div>
         </div>
       </header>

@@ -9,13 +9,13 @@ interface SliderProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const Slider: React.FC<SliderProps> = ({ label, value, ...props }) => {
   return (
-    <div className="mb-4">
-      <label className="block text-xs font-medium text-gray-400 mb-1">{label}: <span className="font-bold text-indigo-300">{value}</span></label>
+    <div>
+      <label className="block text-xs font-medium text-gray-400 mb-1.5">{label}: <span className="font-semibold text-blue-300">{value}</span></label>
       <input
         type="range"
         value={value}
         {...props}
-        className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+        className="w-full h-1.5 bg-[#4A5578] rounded-lg appearance-none cursor-pointer accent-blue-500"
       />
     </div>
   );

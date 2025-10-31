@@ -9,6 +9,7 @@ import { CustomizableSelect } from './ui/CustomizableSelect';
 import { Toggle } from './ui/Toggle';
 import { Slider } from './ui/Slider';
 import { ResizableLayout } from './ui/ResizableLayout';
+import { LockButton } from './ui/LockButton';
 
 const fileToBase64 = (file: File): Promise<{ base64: string, mimeType: string }> => {
     return new Promise((resolve, reject) => {
@@ -79,7 +80,7 @@ const AnimationModal: React.FC<{
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-            <div className="bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-2xl" onClick={e => e.stopPropagation()}>
+            <div className="bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-2xl text-gray-200" onClick={e => e.stopPropagation()}>
                 <h3 className="text-lg font-bold mb-4">Animate Object</h3>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col items-center justify-center bg-gray-900/50 rounded-md p-2">
@@ -176,6 +177,32 @@ export const RoomGenerator: React.FC = () => {
 
     // New state for generation thinking mode
     const [isGenerationThinking, setIsGenerationThinking] = useState(false);
+
+    // Lock states
+    const [locks, setLocks] = useState({ palette: true, layout: true, lighting: false, style: false });
+
+    const getAspectRatioValue = useCallback((): number => {
+        let resString = resolution;
+        if (resolution === 'Custom') {
+            resString = customResolution;
+        }
+    
+        // Matches '1280x720' or '1280X720'
+        const whMatch = resString.match(/(\d+)[xX](\d+)/);
+        if (whMatch) {
+            const [, w, h] = whMatch.map(Number);
+            if (h > 0) return w / h;
+        }
+    
+        // Matches '(16:9)'
+        const ratioMatch = resString.match(/\((\d+):(\d+)\)/);
+        if (ratioMatch) {
+            const [, w, h] = ratioMatch.map(Number);
+            if (h > 0) return w / h;
+        }
+        
+        return 16 / 9; // Default aspect ratio if no match
+    }, [resolution, customResolution]);
 
     const handleGenerate = async () => {
         setIsLoading(true);
@@ -378,7 +405,22 @@ export const RoomGenerator: React.FC = () => {
         try {
             const base64 = generatedRoom.split(',')[1];
             const mimeType = generatedRoom.split(',')[0].split(':')[1].split(';')[0];
-            const prompt = `Redraw this entire image with a new style: ${sceneStylePrompt}. Keep the composition and objects the same, but change the aesthetic.`;
+            
+            let prompt = `Redraw this entire image based on this new instruction: ${sceneStylePrompt}. It is critical to keep the existing composition and objects the same, but alter the image according to the instruction.`;
+            
+            if (locks.style) {
+                prompt += " IMPORTANT: Keep the original art style (e.g., line work, textures, rendering technique) exactly the same.";
+            }
+            if (locks.palette) {
+                prompt += " IMPORTANT: Keep the original color palette exactly as it is.";
+            }
+            if (locks.lighting) {
+                prompt += " IMPORTANT: Keep the original lighting conditions (time of day, shadows, light sources) the same.";
+            }
+            if (locks.layout) {
+                prompt += " IMPORTANT: The architectural layout and positioning of major objects must not change.";
+            }
+            
             const newRoomUrl = await editImage(base64, mimeType, prompt);
             setGeneratedRoom(newRoomUrl);
             setSceneStylePrompt('');
@@ -509,77 +551,81 @@ export const RoomGenerator: React.FC = () => {
     };
 
     const LeftPanel = (
-        <div className="space-y-4 overflow-y-auto h-full pr-2">
-            <Panel title="Project">
-                <div className="flex gap-2">
-                    <Button onClick={handleSaveRoom} className="w-full" variant="secondary" icon={<SaveIcon />}>Save</Button>
-                    <Button as="label" className="w-full cursor-pointer" variant="secondary" icon={<LoadIcon />}>
-                        Load<input type="file" accept=".json" ref={loadInputRef} onChange={handleLoadRoom} className="hidden" />
-                    </Button>
-                </div>
-            </Panel>
-            <Panel title="Image Analysis">
-                <input type="file" accept="image/*" onChange={handleFileChange} className="w-full text-xs file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-indigo-900/50 file:text-indigo-300 hover:file:bg-indigo-900/80" />
-                {referenceImage && <img src={URL.createObjectURL(referenceImage.file)} alt="Reference" className="mt-2 rounded-md max-h-40 w-full object-contain" />}
-                {referenceImage && (
-                    <div className="mt-2 space-y-2">
-                        <Toggle enabled={isAnalysisThinking} setEnabled={setIsAnalysisThinking}>
-                            Thinking Mode
-                        </Toggle>
-                        <p className="text-xs text-gray-500 -mt-1">Uses a more powerful model for complex image analysis.</p>
-                        <Button onClick={handleAnalyze} disabled={isAnalyzing} className="w-full text-xs" variant="secondary">{isAnalyzing ? 'Analyzing...' : 'Analyze Reference'}</Button>
-                    </div>
-                )}
-                {analysisResult && <p className="text-xs mt-2 p-2 bg-gray-900/50 rounded-md">{analysisResult}</p>}
-            </Panel>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="lg:col-span-2">
-                    <Panel title="Generation Prompt">
-                        <textarea value={prompt} onChange={e => setPrompt(e.target.value)} rows={3} className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" placeholder="Describe the room..."></textarea>
-                        <div className="mt-2">
-                            <Toggle enabled={isGenerationThinking} setEnabled={setIsGenerationThinking}>Thinking Mode</Toggle>
-                            <p className="text-xs text-gray-500 mt-1">Uses a more powerful model to expand your prompt for more detailed and creative results.</p>
-                        </div>
-                        <div className="mt-2">
-                            <label className="block text-xs font-medium text-gray-400 mb-1">Seed</label>
-                            <input type="number" value={seed} onChange={e => setSeed(Number(e.target.value))} className="w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" />
-                        </div>
-                        <Button onClick={handleGenerate} disabled={isLoading} className="w-full mt-4" icon={<GenerateIcon />}>
-                            {isLoading ? 'Generating...' : 'Generate Room'}
+        <div className="flex flex-col h-full pr-2">
+            <div className="flex-grow space-y-3 overflow-y-auto">
+                <Panel title="Project" collapsible={false}>
+                    <div className="flex gap-2">
+                        <Button onClick={handleSaveRoom} className="w-full" variant="secondary" icon={<SaveIcon />}>Save</Button>
+                        <Button as="label" className="w-full cursor-pointer" variant="secondary" icon={<LoadIcon />}>
+                            Load<input type="file" accept=".json" ref={loadInputRef} onChange={handleLoadRoom} className="hidden" />
                         </Button>
-                    </Panel>
-                </div>
-
-                <Panel title="Style & Output">
-                    <Toggle enabled={isStyleEnabled} setEnabled={setIsStyleEnabled}>Enable Stylization</Toggle>
-                    <div className="mt-4 space-y-2">
-                        <CustomizableSelect label="Camera Angle" options={CAMERA_ANGLE_PRESETS} value={cameraAngle} onValueChange={setCameraAngle} customValue={customCameraAngle} onCustomValueChange={setCustomCameraAngle} disabled={!isStyleEnabled} />
-                        <CustomizableSelect label="Shot Type" options={SHOT_TYPE_PRESETS} value={shotType} onValueChange={setShotType} customValue={customShotType} onCustomValueChange={setCustomShotType} disabled={!isStyleEnabled} />
-                        <CustomizableSelect label="Art Style" options={ART_STYLE_PRESETS} value={artStyle} onValueChange={setArtStyle} customValue={customArtStyle} onCustomValueChange={setCustomArtStyle} disabled={!isStyleEnabled} />
-                        <CustomizableSelect label="Lighting" options={LIGHTING_PRESETS} value={lighting} onValueChange={setLighting} customValue={customLighting} onCustomValueChange={setCustomLighting} disabled={!isStyleEnabled} />
-                        <CustomizableSelect label="Resolution" options={RESOLUTION_PRESETS} value={resolution} onValueChange={setResolution} customValue={customResolution} onCustomValueChange={setCustomResolution} disabled={!isStyleEnabled} />
                     </div>
                 </Panel>
-
-                <Panel title="Palette & Dithering">
-                    <Toggle enabled={isPaletteEnabled} setEnabled={setIsPaletteEnabled}>Enable Palette/Dither</Toggle>
-                    <div className="mt-4 space-y-2">
-                        <CustomizableSelect label="Palette Preset" options={PALETTE_PRESETS} value={palette} onValueChange={setPalette} customValue={customPalette} onCustomValueChange={setCustomPalette} disabled={!isPaletteEnabled} />
-                        <Slider label="Max Colors" value={colorCount} min="2" max="256" onChange={e => setColorCount(Number(e.target.value))} disabled={!isPaletteEnabled} />
-                        <Button onClick={handleFindBestColors} disabled={!generatedRoom || isFindingColors || !isPaletteEnabled} variant="ghost" className="w-full text-xs py-1">
-                            {isFindingColors ? 'Analyzing...' : 'Find Best Colors from Image'}
-                        </Button>
-                        <hr className="border-gray-700 my-3"/>
-                        <CustomizableSelect label="Dithering" options={DITHERING_PRESETS} value={dithering} onValueChange={setDithering} customValue={customDithering} onCustomValueChange={setCustomDithering} disabled={!isPaletteEnabled}/>
-                        <Slider label="Dither Strength" value={ditherStrength} min="0" max="100" onChange={e => setDitherStrength(Number(e.target.value))} disabled={!isPaletteEnabled || dithering === 'None'} />
-                    </div>
+                <Panel title="Image Analysis">
+                    <input type="file" accept="image/*" onChange={handleFileChange} className="w-full text-xs file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600/30 file:text-blue-200 hover:file:bg-blue-600/50" />
+                    {referenceImage && <img src={URL.createObjectURL(referenceImage.file)} alt="Reference" className="mt-2 rounded-md max-h-32 w-full object-contain" />}
+                    {referenceImage && (
+                        <div className="mt-2 space-y-2">
+                            <Toggle enabled={isAnalysisThinking} setEnabled={setIsAnalysisThinking}>
+                                Thinking Mode
+                            </Toggle>
+                            <p className="text-xs text-gray-400 -mt-1">More powerful model for complex analysis.</p>
+                            <Button onClick={handleAnalyze} disabled={isAnalyzing} className="w-full text-xs" variant="secondary">{isAnalyzing ? 'Analyzing...' : 'Analyze Reference'}</Button>
+                        </div>
+                    )}
+                    {analysisResult && <p className="text-xs mt-2 p-2 bg-black/20 rounded-md">{analysisResult}</p>}
+                </Panel>
+                <div className="grid grid-cols-1 gap-3">
+                    <Panel title="Generation Prompt">
+                        <textarea value={prompt} onChange={e => setPrompt(e.target.value)} rows={3} className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" placeholder="Describe the room..."></textarea>
+                        <div className="mt-2 space-y-2">
+                            <Toggle enabled={isGenerationThinking} setEnabled={setIsGenerationThinking}>Thinking Mode</Toggle>
+                            <p className="text-xs text-gray-400 mt-1">Expand prompt for more detailed results.</p>
+                            <div>
+                                <label className="block text-xs font-medium text-gray-400 mb-1.5">Seed</label>
+                                <input type="number" value={seed} onChange={e => setSeed(Number(e.target.value))} className="w-full bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" />
+                            </div>
+                            <Button onClick={handleGenerate} disabled={isLoading} className="w-full !mt-3" icon={<GenerateIcon />}>
+                                {isLoading ? 'Generating...' : 'Generate Room'}
+                            </Button>
+                        </div>
+                    </Panel>
+                    <Panel title="Style & Output">
+                        <Toggle enabled={isStyleEnabled} setEnabled={setIsStyleEnabled}>Enable Stylization</Toggle>
+                        <div className="mt-3 space-y-3">
+                            <CustomizableSelect label="Camera Angle" options={CAMERA_ANGLE_PRESETS} value={cameraAngle} onValueChange={setCameraAngle} customValue={customCameraAngle} onCustomValueChange={setCustomCameraAngle} disabled={!isStyleEnabled} />
+                            <CustomizableSelect label="Shot Type" options={SHOT_TYPE_PRESETS} value={shotType} onValueChange={setShotType} customValue={customShotType} onCustomValueChange={setCustomShotType} disabled={!isStyleEnabled} />
+                            <CustomizableSelect label="Art Style" options={ART_STYLE_PRESETS} value={artStyle} onValueChange={setArtStyle} customValue={customArtStyle} onCustomValueChange={setCustomArtStyle} disabled={!isStyleEnabled} />
+                            <CustomizableSelect label="Lighting" options={LIGHTING_PRESETS} value={lighting} onValueChange={setLighting} customValue={customLighting} onCustomValueChange={setCustomLighting} disabled={!isStyleEnabled} />
+                            <CustomizableSelect label="Resolution" options={RESOLUTION_PRESETS} value={resolution} onValueChange={setResolution} customValue={customResolution} onCustomValueChange={setCustomResolution} disabled={!isStyleEnabled} />
+                        </div>
+                    </Panel>
+                    <Panel title="Palette & Dithering" defaultCollapsed={true}>
+                        <Toggle enabled={isPaletteEnabled} setEnabled={setIsPaletteEnabled}>Enable Palette/Dither</Toggle>
+                        <div className="mt-3 space-y-3">
+                            <CustomizableSelect label="Palette Preset" options={PALETTE_PRESETS} value={palette} onValueChange={setPalette} customValue={customPalette} onCustomValueChange={setCustomPalette} disabled={!isPaletteEnabled} />
+                            <Slider label="Max Colors" value={colorCount} min="2" max="256" onChange={e => setColorCount(Number(e.target.value))} disabled={!isPaletteEnabled} />
+                            <Button onClick={handleFindBestColors} disabled={!generatedRoom || isFindingColors || !isPaletteEnabled} variant="ghost" className="w-full text-xs py-1">
+                                {isFindingColors ? 'Analyzing...' : 'Find Best Colors from Image'}
+                            </Button>
+                            <hr className="border-white/10 my-1"/>
+                            <CustomizableSelect label="Dithering" options={DITHERING_PRESETS} value={dithering} onValueChange={setDithering} customValue={customDithering} onCustomValueChange={setCustomDithering} disabled={!isPaletteEnabled}/>
+                            <Slider label="Dither Strength" value={ditherStrength} min="0" max="100" onChange={e => setDitherStrength(Number(e.target.value))} disabled={!isPaletteEnabled || dithering === 'None'} />
+                        </div>
+                    </Panel>
+                </div>
+            </div>
+            <div className="flex-shrink-0 pt-3">
+                <Panel title="Scene Export">
+                    <CustomizableSelect label="Background Format" options={FILE_FORMATS} value={exportFormat} onValueChange={setExportFormat} customValue={exportFormat} onCustomValueChange={setExportFormat} />
+                    <Button onClick={handleExportScene} disabled={!generatedRoom && extractedObjects.length === 0} className="w-full mt-2" variant="secondary" icon={<ExportIcon/>}>Export Scene</Button>
                 </Panel>
             </div>
         </div>
     );
 
     const CenterPanel = (
-        <div className="flex flex-col items-center justify-center bg-gray-900/50 rounded-lg p-4 h-full">
+        <div className="flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 h-full">
             <div className="flex-grow w-full h-full relative flex items-center justify-center" onMouseUp={handleMouseUp}>
                 {generatedRoom ? (
                     <div className="relative w-full h-full" onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}>
@@ -587,71 +633,79 @@ export const RoomGenerator: React.FC = () => {
                         {selection && ( <div className="absolute border-2 border-dashed border-red-500 pointer-events-none" style={{ left: `${(selection.x / imageRef.current!.naturalWidth) * 100}%`, top: `${(selection.y / imageRef.current!.naturalHeight) * 100}%`, width: `${(selection.width / imageRef.current!.naturalWidth) * 100}%`, height: `${(selection.height / imageRef.current!.naturalHeight) * 100}%` }} /> )}
                     </div>
                 ) : (
-                    <div className="text-center text-gray-500">
-                        <RoomIcon className="w-16 h-16 mx-auto mb-2"/>
-                        <p>Generated room will appear here</p>
-                        <p className="text-xs mt-1">Draw on the image to select an area, or click an object to extract it.</p>
+                    <div className="w-full h-full flex items-center justify-center p-4">
+                        <div
+                            className="w-full h-full max-w-full max-h-full border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center"
+                            style={{ aspectRatio: `${getAspectRatioValue()}` }}
+                        >
+                            <div className="text-center text-gray-500">
+                                <RoomIcon className="w-12 h-12 mx-auto mb-2 text-gray-400"/>
+                                <p>Generated room will appear here</p>
+                                <p className="text-xs mt-1">Configure your scene and click "Generate Room".</p>
+                            </div>
+                        </div>
                     </div>
                 )}
-                {(isLoading || isEditing || isDetecting) && <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg"><div className="w-16 h-16 border-4 border-t-indigo-500 border-gray-600 rounded-full animate-spin"></div></div>}
+                {(isLoading || isEditing || isDetecting) && <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg"><div className="w-12 h-12 border-4 border-t-blue-500 border-gray-200 rounded-full animate-spin"></div></div>}
             </div>
-            {error && <div className="mt-2 text-sm text-red-400 bg-red-900/50 p-2 rounded-md w-full">{error}</div>}
+            {error && <div className="mt-2 text-xs text-red-500 bg-red-100 p-2 rounded-md w-full">{error}</div>}
         </div>
     );
 
     const RightPanel = (
-        <div className="space-y-4 overflow-y-auto h-full pl-2">
-            {selection && !isDrawing && (
-                <Panel title="Selection Actions">
-                    <div className="space-y-2">
-                        <p className="text-xs text-gray-400">An area is selected. Choose an action.</p>
-                        <div className="flex items-center gap-2">
-                            <input type="text" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} className="flex-grow bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" placeholder="e.g., a retro CRT monitor..."/>
-                            <Button onClick={() => performEdit('add')} disabled={!editPrompt || isEditing} variant="secondary">{isEditing && editAction === 'add' ? '...' : 'Generate in Region'}</Button>
-                        </div>
-                        <Button onClick={() => performEdit('remove')} disabled={isEditing} className="w-full" variant="secondary">{isEditing && editAction === 'remove' ? 'Removing...' : 'Remove Object'}</Button>
-                        <Button onClick={() => performEdit('export')} disabled={isEditing} className="w-full" variant="secondary" icon={<ExportIcon/>}>{isEditing && editAction === 'export' ? 'Exporting...' : 'Export Selected Object'}</Button>
+        <div className="space-y-3 overflow-y-auto h-full pl-2">
+            <Panel title="Consistency Locks" className="md:col-span-2">
+                <div className="grid grid-cols-2 gap-2">
+                    <LockButton locked={locks.palette} onClick={() => setLocks(p => ({...p, palette: !p.palette}))}>Palette</LockButton>
+                    <LockButton locked={locks.layout} onClick={() => setLocks(p => ({...p, layout: !p.layout}))}>Layout</LockButton>
+                    <LockButton locked={locks.lighting} onClick={() => setLocks(p => ({...p, lighting: !p.lighting}))}>Lighting</LockButton>
+                    <LockButton locked={locks.style} onClick={() => setLocks(p => ({...p, style: !p.style}))}>Style</LockButton>
+                </div>
+            </Panel>
+            
+            <Panel title="Scene Actions" className="md:col-span-2">
+                <div className="space-y-2">
+                    <p className="text-xs text-gray-400 mb-1">Apply a style or edit to the entire scene.</p>
+                    <div className="flex items-center gap-2">
+                        <input type="text" value={sceneStylePrompt} onChange={e => setSceneStylePrompt(e.target.value)} className="flex-grow bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" placeholder="e.g., 'make it nighttime', 'add rain'"/>
+                        <Button onClick={handleApplySceneStyle} disabled={!sceneStylePrompt || !generatedRoom || isEditing} variant="secondary">{isEditing && editAction === 'style' ? '...' : 'Apply'}</Button>
                     </div>
-                </Panel>
-            )}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="lg:col-span-2">
-                    <Panel title="Scene Actions">
-                        <div className="space-y-2">
-                            <p className="text-xs text-gray-400 mb-1">Apply a style to the entire scene.</p>
-                            <div className="flex items-center gap-2">
-                                <input type="text" value={sceneStylePrompt} onChange={e => setSceneStylePrompt(e.target.value)} className="flex-grow bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-sm" placeholder="e.g., 'nighttime', 'pixel art'"/>
-                                <Button onClick={handleApplySceneStyle} disabled={!sceneStylePrompt || !generatedRoom || isEditing} variant="secondary">{isEditing && editAction === 'style' ? '...' : 'Apply'}</Button>
-                            </div>
-                            <hr className="border-gray-700 my-3"/>
-                            <Button onClick={handleSeparateLayers} disabled={!generatedRoom || isDetecting} className="w-full" variant="secondary" icon={<LayersIcon />}>{isDetecting && editAction === 'layers' ? 'Separating...' : 'Separate Layers (BG/MG/FG)'}</Button>
-                        </div>
-                    </Panel>
+                    <hr className="border-white/10 my-2"/>
+                    <Button onClick={handleSeparateLayers} disabled={!generatedRoom || isDetecting} className="w-full" variant="secondary" icon={<LayersIcon />}>{isDetecting && editAction === 'layers' ? 'Separating...' : 'Separate Layers (BG/MG/FG)'}</Button>
                 </div>
+            </Panel>
                 
-                <div className="lg:col-span-2">
-                    <Panel title="Extracted Objects">
-                        <Button onClick={handleDetectAllObjects} disabled={!generatedRoom || isDetecting} className="w-full mb-2" variant="secondary" icon={<ScanIcon />}>{isDetecting && editAction === 'layers' ? 'Detecting...' : 'Detect All Objects'}</Button>
-                        {extractedObjects.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-2">
-                            {extractedObjects.map((obj) => (
-                                <div key={obj.id} className="bg-gray-900/50 p-1 rounded-md space-y-1 relative group">
-                                    <img src={obj.imageUrl} alt={`Object ${obj.id}`} className="w-full h-auto object-contain"/>
-                                    <button onClick={() => handleRemoveExtractedObject(obj.id)} className="absolute top-1 right-1 bg-red-800/50 hover:bg-red-700 text-white p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"><TrashIcon className="w-4 h-4" /></button>
-                                    <Button onClick={() => setAnimatingObject(obj)} variant="ghost" className="w-full text-xs py-1" icon={<AnimationIcon className="w-4 h-4" />}>Animate</Button>
-                                </div>
-                            ))}
+            {selection && !isDrawing && (
+                <div className="md:col-span-2">
+                    <Panel title="Selection Actions">
+                        <div className="space-y-2">
+                            <p className="text-xs text-gray-400">An area is selected. Choose an action.</p>
+                            <div className="flex items-center gap-2">
+                                <input type="text" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} className="flex-grow bg-[#3a4163] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white" placeholder="e.g., a retro CRT monitor..."/>
+                                <Button onClick={() => performEdit('add')} disabled={!editPrompt || isEditing} variant="secondary">{isEditing && editAction === 'add' ? '...' : 'Add'}</Button>
+                            </div>
+                            <Button onClick={() => performEdit('remove')} disabled={isEditing} className="w-full" variant="secondary">{isEditing && editAction === 'remove' ? 'Removing...' : 'Remove Object'}</Button>
+                            <Button onClick={() => performEdit('export')} disabled={isEditing} className="w-full" variant="secondary" icon={<ExportIcon/>}>{isEditing && editAction === 'export' ? 'Exporting...' : 'Export Selected Object'}</Button>
                         </div>
-                        ) : ( <p className="text-xs text-gray-500 text-center">Exported objects will appear here.</p> )}
                     </Panel>
                 </div>
+            )}
 
-                <div className="lg:col-span-2">
-                    <Panel title="Scene Export">
-                        <CustomizableSelect label="Background Format" options={FILE_FORMATS} value={exportFormat} onValueChange={setExportFormat} customValue={exportFormat} onCustomValueChange={setExportFormat} />
-                        <Button onClick={handleExportScene} disabled={!generatedRoom && extractedObjects.length === 0} className="w-full mt-2" variant="secondary" icon={<ExportIcon/>}>Export Scene</Button>
-                    </Panel>
-                </div>
+            <div className="md:col-span-2">
+                <Panel title="Extracted Objects">
+                    <Button onClick={handleDetectAllObjects} disabled={!generatedRoom || isDetecting} className="w-full mb-2" variant="secondary" icon={<ScanIcon />}>{isDetecting && editAction === 'layers' ? 'Detecting...' : 'Detect All Objects'}</Button>
+                    {extractedObjects.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {extractedObjects.map((obj) => (
+                            <div key={obj.id} className="bg-black/20 p-1 rounded-md space-y-1 relative group">
+                                <img src={obj.imageUrl} alt={`Object ${obj.id}`} className="w-full h-auto object-contain"/>
+                                <button onClick={() => handleRemoveExtractedObject(obj.id)} className="absolute top-1 right-1 bg-red-800/50 hover:bg-red-700 text-white p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"><TrashIcon className="w-4 h-4" /></button>
+                                <Button onClick={() => setAnimatingObject(obj)} variant="ghost" className="w-full text-xs py-1" icon={<AnimationIcon className="w-4 h-4" />}>Animate</Button>
+                            </div>
+                        ))}
+                    </div>
+                    ) : ( <p className="text-xs text-gray-500 text-center">Exported objects will appear here.</p> )}
+                </Panel>
             </div>
         </div>
     );

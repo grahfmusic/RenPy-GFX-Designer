@@ -9,7 +9,9 @@ interface BaseButtonProps {
   children: React.ReactNode;
   variant?: 'primary' | 'secondary' | 'ghost';
   className?: string;
-  icon?: React.ReactNode;
+  // Fix: Use a more specific type for icon to ensure it's a cloneable element
+  // that can accept a className prop. This resolves the TypeScript error.
+  icon?: React.ReactElement<{ className?: string }>;
 }
 
 // Props when rendering as a <button>
@@ -29,19 +31,20 @@ export const Button: React.FC<ButtonProps> = (props) => {
   // Common props are destructured once for use in shared logic.
   const { variant = 'primary', className = '', icon, children } = props;
 
-  const baseClasses = "inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  const baseClasses = "inline-flex items-center justify-center px-3 py-1.5 border text-xs font-semibold rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#2F3652] transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed";
 
   const variantClasses = {
-    primary: 'text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-indigo-500',
-    secondary: 'text-indigo-300 bg-indigo-900/50 hover:bg-indigo-900/80 focus:ring-indigo-500 border-indigo-700',
-    ghost: 'text-gray-300 bg-transparent hover:bg-gray-700 focus:ring-gray-500',
+    primary: 'text-white bg-blue-600 hover:bg-blue-500 focus:ring-blue-500 border-transparent',
+    secondary: 'text-blue-200 bg-blue-900/50 hover:bg-blue-900/80 focus:ring-blue-500 border-blue-700/50',
+    ghost: 'text-gray-300 bg-transparent hover:bg-white/10 focus:ring-gray-400 border-transparent',
   };
 
   const finalClassName = `${baseClasses} ${variantClasses[variant]} ${className}`;
   
   const content = (
     <>
-      {icon && <span className="mr-2 -ml-1">{icon}</span>}
+      {/* Fix: With a correctly typed icon prop, the unsafe cast is no longer needed. */}
+      {icon && <span className="mr-2 -ml-0.5 h-4 w-4">{React.cloneElement(icon, { className: "w-full h-full" })}</span>}
       {children}
     </>
   );
