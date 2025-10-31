@@ -1,0 +1,5 @@
+{
+  "name": "Ren'Py AI Asset Generator",
+  "description": "A powerful tool to generate character sprites, backgrounds, and UI elements for visual novels using AI. Features an integrated pose sketcher, a comprehensive preset system, and direct export scaffolds for the Ren'Py engine.",
+  "requestFramePermissions": []
+}
